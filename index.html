@@ -41,6 +41,7 @@
       <button class="tab on" data-v="dash" onclick="show('dash')"><i class="fa-solid fa-border-all"></i> Dashboard</button>
       <button class="tab" data-v="flash" onclick="show('flash')"><i class="fa-solid fa-clone"></i> Flashcards</button>
       <button class="tab" data-v="quiz" onclick="show('quiz')"><i class="fa-solid fa-pen-to-square"></i> Quizzes</button>
+      <button class="tab" data-v="pquiz" onclick="show('pquiz')"><i class="fa-solid fa-list-check"></i> Practice Quiz</button>
       <button class="tab" data-v="test" onclick="show('test')"><i class="fa-solid fa-file-pen"></i> Unit Test</button>
       <button class="tab" data-v="scr" onclick="show('scr')"><i class="fa-solid fa-font"></i> Unscramble</button>
       <button class="tab" data-v="prog" onclick="show('prog')"><i class="fa-solid fa-chart-line"></i> Progress</button>
@@ -116,6 +117,29 @@
       <p id="q-sum" class="text-sm text-slate-500"></p>
       <div class="flex gap-2 justify-center"><button class="btn" onclick="startQuiz(Q.mode)">Retake</button><button class="btn2" onclick="resetQuiz()">Back</button></div>
     </div>
+  </section>
+
+  <!-- PRACTICE QUIZ (Multi-section Understanding & Story/Essay Quiz) -->
+  <section id="v-pquiz" class="hidden max-w-3xl mx-auto space-y-4">
+    <div id="pq-setup" class="card text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-300 flex items-center justify-center text-2xl"><i class="fa-solid fa-list-check"></i></div>
+      <div>
+        <span class="text-xs font-extrabold uppercase tracking-widest text-purple-600 dark:text-purple-400">Level D &middot; Unit 6</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold mt-1">Understanding &amp; Writing Practice Quiz</h2>
+        <p class="text-sm text-slate-500 mt-1 max-w-lg mx-auto">Each attempt picks 10 words from Unit 6 and tests them across 6 sections without locking your study tools.</p>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-2 text-left max-w-lg mx-auto text-xs bg-slate-50 dark:bg-slate-800/70 p-4 rounded-2xl">
+        <div><b class="text-indigo-600">1.</b> Multiple Choice (3 questions)</div>
+        <div><b class="text-indigo-600">2.</b> Matching Definitions (4 words)</div>
+        <div><b class="text-indigo-600">3.</b> Choose Synonyms (3 questions)</div>
+        <div><b class="text-indigo-600">4.</b> Choose Antonyms (3 questions)</div>
+        <div><b class="text-indigo-600">5.</b> Replace the Word (3 questions)</div>
+        <div><b class="text-indigo-600">6.</b> Story / Essay (any 5 of the 10 words)</div>
+      </div>
+      <button class="btn !py-3 !px-8 !bg-purple-600 hover:!bg-purple-700" onclick="startPQuiz()"><i class="fa-solid fa-play"></i> Generate Practice Quiz</button>
+    </div>
+    <div id="pq-run" class="hidden space-y-4"></div>
+    <div id="pq-res" class="hidden space-y-4"></div>
   </section>
 
   <!-- UNSCRAMBLE -->
@@ -260,7 +284,7 @@ function applyDark(){document.documentElement.classList.toggle('dark',S.dark)}
 function toggleDark(){S.dark=!S.dark;save('dark',S.dark);applyDark()}
 function show(v){
   if(testLock&&v!=='test')return;
-  ['dash','flash','quiz','test','scr','prog'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
+  ['dash','flash','quiz','pquiz','test','scr','prog'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===v));
   if(v==='dash')renderDash(); if(v==='flash')fcLoad(S.fc); if(v==='scr')scInit(); if(v==='prog')renderProg();
 }
@@ -363,6 +387,179 @@ function nextQ(){
   $('q-sum').textContent=`${Q.correct} correct · ${10-Q.correct} incorrect · ${Q.score} pts (${Q.mode==='ccq'?'CCQ':'Definition'} quiz)`;
   if(!S.best||pct>=S.best.pct){S.best={pct,mode:Q.mode,date:new Date().toLocaleDateString()};save('best',S.best)}
   if(pct>=80)chime();
+}
+
+/* ---------- PRACTICE QUIZ (Understanding + Story/Essay) ---------- */
+let PQ={};
+function startPQuiz(){
+  const pool=shuffle(W).slice(0,10);
+  const others=w=>shuffle(W.filter(x=>x.id!==w.id));
+  const mcq=shuffle(pool).slice(0,3).map((w,i)=>({
+    id:'mcq'+i,w,
+    q:`Which word best matches this definition: <i>"${w.def}"</i>`,
+    a:w.word,
+    o:shuffle([w.word,...others(w).slice(0,3).map(x=>x.word)])
+  }));
+  const matchWords=shuffle(pool).slice(0,4);
+  const match={
+    bank:shuffle(matchWords.map(w=>w.word)),
+    items:matchWords.map((w,i)=>({id:'mat'+i,w,q:w.def,a:w.word}))
+  };
+  const syn=shuffle(pool).slice(0,3).map((w,i)=>{
+    const correct=w.syn[0];
+    const distractors=others(w).slice(0,3).map(x=>x.syn[0]);
+    return {id:'syn'+i,w,q:`Choose the best <b>synonym</b> for <span class="text-indigo-600 dark:text-indigo-400 font-extrabold">${w.word}</span>:`,a:correct,o:shuffle([correct,...distractors])};
+  });
+  const ant=shuffle(pool).slice(0,3).map((w,i)=>{
+    const correct=w.ant[0];
+    const distractors=others(w).slice(0,3).map(x=>x.ant[0]);
+    return {id:'ant'+i,w,q:`Choose the best <b>antonym</b> for <span class="text-indigo-600 dark:text-indigo-400 font-extrabold">${w.word}</span>:`,a:correct,o:shuffle([correct,...distractors])};
+  });
+  const rep=shuffle(pool).slice(0,3).map((w,i)=>{
+    const cleanDef=w.def.replace(/^\([vn]\.\)\s*/i,'').replace(/\.$/,'').toLowerCase();
+    return {id:'rep'+i,w,q:`Replace the underlined phrase with a Unit 6 word:<br><span class="font-normal italic">"In the story, the situation showed <u>${cleanDef}</u>."</span>`,a:w.word,o:shuffle([w.word,...others(w).slice(0,3).map(x=>x.word)])};
+  });
+  PQ={pool,mcq,match,syn,ant,rep,ans:{},story:''};
+  $('pq-setup').classList.add('hidden');
+  $('pq-res').classList.add('hidden');
+  $('pq-run').classList.remove('hidden');
+  renderPQuiz();
+  window.scrollTo(0,0);
+}
+function pqSet(id,val){
+  PQ.ans[id]=val;
+  const total=16;
+  const count=Object.keys(PQ.ans).filter(k=>PQ.ans[k]).length;
+  $('pq-prog').textContent=`Objective Answered: ${count} / ${total}`;
+}
+function pqStoryUpd(){
+  const txt=$('pq-story').value;
+  PQ.story=txt;
+  const words=txt.trim()?txt.trim().split(/\s+/).length:0;
+  const used=PQ.pool.filter(w=>new RegExp('\\b'+w.word+'\\w*','i').test(txt)).map(w=>w.word);
+  $('pq-wc').textContent=`${words} word${words===1?'':'s'} · ${used.length} / 5 required target words used`;
+  $('pq-wc').className='text-xs font-bold '+(used.length>=5?'text-emerald-600':'text-slate-500');
+  PQ.pool.forEach(w=>{
+    const el=$('pq-chip-'+w.word);
+    if(el)el.className='chip '+(used.includes(w.word)?'bg-emerald-100 text-emerald-800 border-emerald-400 dark:bg-emerald-950 dark:text-emerald-300':'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300');
+  });
+}
+function renderPQuiz(){
+  const renderMcqBlock=(title,sub,arr)=>arr.map((it,idx)=>`
+    <div class="card !p-4 space-y-2.5">
+      <div class="text-sm font-bold">${idx+1}. ${it.q}</div>
+      <div class="grid sm:grid-cols-2 gap-2">
+        ${it.o.map((opt,j)=>`<label class="opt flex items-center gap-2 cursor-pointer !p-2.5">
+          <input type="radio" name="${it.id}" value="${opt}" onchange="pqSet('${it.id}',this.value)">
+          <span class="text-xs text-slate-400 font-extrabold">${'ABCD'[j]}.</span>
+          <span class="font-bold text-sm">${opt}</span>
+        </label>`).join('')}
+      </div>
+    </div>`).join('');
+
+  $('pq-run').innerHTML=`
+    <div class="card !p-3 sticky top-[104px] z-30 flex flex-wrap justify-between items-center gap-2 text-xs font-bold">
+      <span class="text-purple-600 dark:text-purple-400"><i class="fa-solid fa-sparkles"></i> 10-Word Practice Quiz</span>
+      <span id="pq-prog" class="text-indigo-600">Objective Answered: 0 / 16</span>
+      <button class="btn2 !py-1 !px-3" onclick="startPQuiz()"><i class="fa-solid fa-rotate"></i> New 10 Words</button>
+    </div>
+
+    <div class="space-y-3">
+      <div class="rounded-2xl bg-indigo-600 text-white px-4 py-2.5"><div class="font-extrabold text-sm">Part 1: Multiple Choice</div><div class="text-[11px] text-indigo-100">Choose the word that fits each definition.</div></div>
+      ${renderMcqBlock('','',PQ.mcq)}
+    </div>
+
+    <div class="space-y-3">
+      <div class="rounded-2xl bg-indigo-600 text-white px-4 py-2.5"><div class="font-extrabold text-sm">Part 2: Matching</div><div class="text-[11px] text-indigo-100">Match each definition to the correct word from the word bank.</div></div>
+      <div class="card !p-3 text-xs"><b>Word Bank:</b> ${PQ.match.bank.join(' &middot; ')}</div>
+      ${PQ.match.items.map((it,idx)=>`
+        <div class="card !p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-sm font-semibold">${idx+1}. ${it.q}</div>
+          <select onchange="pqSet('${it.id}',this.value)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold">
+            <option value="">Select word...</option>
+            ${PQ.match.bank.map(b=>`<option value="${b}">${b}</option>`).join('')}
+          </select>
+        </div>`).join('')}
+    </div>
+
+    <div class="space-y-3">
+      <div class="rounded-2xl bg-indigo-600 text-white px-4 py-2.5"><div class="font-extrabold text-sm">Part 3: Choose Synonyms</div><div class="text-[11px] text-indigo-100">Select the word closest in meaning to the target word.</div></div>
+      ${renderMcqBlock('','',PQ.syn)}
+    </div>
+
+    <div class="space-y-3">
+      <div class="rounded-2xl bg-indigo-600 text-white px-4 py-2.5"><div class="font-extrabold text-sm">Part 4: Choose Antonyms</div><div class="text-[11px] text-indigo-100">Select the word opposite in meaning to the target word.</div></div>
+      ${renderMcqBlock('','',PQ.ant)}
+    </div>
+
+    <div class="space-y-3">
+      <div class="rounded-2xl bg-indigo-600 text-white px-4 py-2.5"><div class="font-extrabold text-sm">Part 5: Replace the Word</div><div class="text-[11px] text-indigo-100">Choose the unit word that can replace the underlined meaning.</div></div>
+      ${renderMcqBlock('','',PQ.rep)}
+    </div>
+
+    <div class="space-y-3">
+      <div class="rounded-2xl bg-purple-600 text-white px-4 py-2.5"><div class="font-extrabold text-sm">Part 6: Short Story or Essay</div><div class="text-[11px] text-purple-100">Write a short story or essay using <b>any 5 of the 10 words</b> below in context.</div></div>
+      <div class="card !p-4 space-y-3">
+        <div class="text-xs font-bold text-slate-500">Your 10 Quiz Words (chips turn green as you use them):</div>
+        <div class="flex flex-wrap gap-1.5">${PQ.pool.map(w=>`<span id="pq-chip-${w.word}" class="chip bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300">${w.word}</span>`).join('')}</div>
+        <textarea id="pq-story" rows="6" oninput="pqStoryUpd()" placeholder="Write your short story or essay here using at least 5 of the 10 words above..." class="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm leading-relaxed"></textarea>
+        <div id="pq-wc" class="text-xs font-bold text-slate-500">0 words &middot; 0 / 5 required target words used</div>
+      </div>
+    </div>
+
+    <div class="card text-center space-y-2">
+      <button class="btn !py-3 !px-8 !bg-purple-600 hover:!bg-purple-700" onclick="gradePQuiz()"><i class="fa-solid fa-check-double"></i> Check Practice Quiz</button>
+    </div>`;
+}
+function gradePQuiz(){
+  const allObj=[...PQ.mcq,...PQ.match.items,...PQ.syn,...PQ.ant,...PQ.rep];
+  let score=0;
+  const rows=allObj.map(it=>{
+    const mine=PQ.ans[it.id]||'(no answer)';
+    const ok=mine===it.a;
+    if(ok)score++;
+    return `<div class="rounded-2xl border-l-4 ${ok?'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30':'border-rose-500 bg-rose-50 dark:bg-rose-950/30'} p-3 text-xs space-y-1">
+      <div class="font-bold">${it.q}</div>
+      <div>Your answer: <b>${mine}</b> ${ok?'<i class="fa-solid fa-circle-check text-emerald-600"></i>':'<i class="fa-solid fa-circle-xmark text-rose-600"></i>'}</div>
+      ${ok?'':`<div>Correct answer: <b class="text-emerald-700 dark:text-emerald-400">${it.a}</b></div>`}
+    </div>`;
+  }).join('');
+
+  const story=PQ.story.trim();
+  const used=PQ.pool.filter(w=>new RegExp('\\b'+w.word+'\\w*','i').test(story)).map(w=>w.word);
+  const wordCount=story?story.split(/\s+/).length:0;
+  const writingPts=Math.min(5,used.length);
+  const total=score+writingPts;
+  const maxTotal=allObj.length+5;
+  const pct=Math.round(total/maxTotal*100);
+  if(pct>=75)chime();else buzz();
+
+  let highlightedStory=story.replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  used.forEach(w=>{highlightedStory=highlightedStory.replace(new RegExp('\\b('+w+'\\w*)','gi'),'<span class="hl">$1</span>')});
+
+  $('pq-run').classList.add('hidden');
+  $('pq-res').classList.remove('hidden');
+  $('pq-res').innerHTML=`
+    <div class="card text-center space-y-3">
+      <i class="fa-solid fa-award text-4xl text-purple-500"></i>
+      <h2 class="text-2xl font-extrabold">Practice Quiz Results</h2>
+      <div class="text-5xl font-extrabold text-purple-600 hd">${total} / ${maxTotal} (${pct}%)</div>
+      <p class="text-sm text-slate-500">Objective Sections: <b>${score} / ${allObj.length}</b> &middot; Story/Essay Target Words: <b>${writingPts} / 5</b> (${wordCount} words written)</p>
+      <div class="flex gap-2 justify-center flex-wrap">
+        <button class="btn !bg-purple-600" onclick="startPQuiz()">Try Another Set of 10 Words</button>
+        <button class="btn2" onclick="$('pq-res').classList.add('hidden');$('pq-run').classList.remove('hidden')">Edit Answers</button>
+      </div>
+    </div>
+    <div class="card space-y-2">
+      <h3 class="font-extrabold">Part 6: Your Story / Essay Review</h3>
+      <p class="text-xs text-slate-500">Detected target words (${used.length}/5 required): <b>${used.length?used.join(', '):'None detected'}</b></p>
+      <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 text-sm whitespace-pre-wrap leading-relaxed">${highlightedStory||'<span class="italic text-slate-400">(No story or essay written)</span>'}</div>
+    </div>
+    <div class="card space-y-2">
+      <h3 class="font-extrabold">Parts 1–5: Answer Key &amp; Review</h3>
+      ${rows}
+    </div>`;
+  window.scrollTo(0,0);
 }
 
 /* ---------- unscramble ---------- */
